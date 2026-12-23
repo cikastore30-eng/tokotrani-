@@ -1,0 +1,113 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BLOOM ACCOUNT STORE</title>
+<style>
+:root{--u:#7c5cc4;--p:#f7a8c4;--b:#cfe3ff;--t:#33264f}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 'Zen Maru Gothic',system-ui;color:var(--t);background:linear-gradient(160deg,#fff,var(--b),#ffe3ee) fixed;background-size:cover;padding-bottom:80px}
+header{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;padding:8px 12px;background:#fffc;backdrop-filter:blur(10px)}
+header img{height:42px;width:56px;object-fit:cover;border-radius:10px}header b{flex:1}
+button,.btn{font:inherit;border:0;border-radius:12px;padding:8px 12px;background:linear-gradient(135deg,var(--u),#c36aa8);color:#fff;box-shadow:0 3px 0 #4e378a;text-decoration:none;display:inline-block;margin:2px}
+button:active{transform:translateY(3px);box-shadow:none}
+.hero{margin:12px;border-radius:22px;min-height:190px;display:flex;align-items:end;padding:16px;color:#fff;font-size:24px;text-shadow:0 2px 8px #000;background:radial-gradient(circle at 80% 22%,#fff6d8 0 24px,#fff0 26px),linear-gradient(#181240,#4b2f78 65%,#d9759f);background-size:cover;background-position:center}
+nav{display:flex;overflow-x:auto;gap:4px;padding:0 10px}nav button{white-space:nowrap}
+main{padding:12px;max-width:900px;margin:auto}
+.row{display:flex;gap:12px;overflow-x:auto;padding-bottom:12px;scroll-snap-type:x mandatory}
+.card{background:#ffffffe8;border-radius:16px;padding:10px;box-shadow:0 6px 16px #7c5cc433;margin-bottom:10px}
+.row .card{flex:0 0 170px;scroll-snap-align:start}.card img,.card video{width:100%;border-radius:10px}.row img{height:110px;object-fit:cover}
+s{color:#999}.price{color:#c0357a;font-weight:700}
+dialog{border:0;border-radius:20px;width:min(94vw,440px);color:var(--t)}dialog::backdrop{background:#2b1d4a99}
+input,select,textarea{width:100%;font:inherit;padding:9px;margin:4px 0;border:1px solid #bbaede;border-radius:10px}
+#menu{position:fixed;right:10px;top:60px;z-index:6;background:#fff9;backdrop-filter:blur(14px);border-radius:16px;padding:8px;display:grid}
+[hidden]{display:none!important}#music{position:fixed;bottom:12px;right:12px}
+</style></head><body>
+<header><img src="logo.jpg" alt="Logo"><b>BLOOM ACCOUNT STORE 🌸</b><button onclick="menu.hidden=!menu.hidden" aria-label="Menu">⋮</button></header>
+<div id="menu" hidden><button onclick="go('foto')">HD Foto</button><button onclick="go('video')">HD Video</button><button onclick="bgForm()">Ubah background</button></div>
+<div class="hero" id="hero">Akun game pilihan, mekar di bawah sakura</div>
+<nav id="nav"></nav><main id="main"></main>
+<button id="music" hidden>▶ Musik</button><audio id="au" loop></audio>
+<dialog id="dlg"><div id="box"></div><button onclick="dlg.close()">Tutup</button></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ISI DUA BARIS INI (Supabase > Project Settings > API)
+const URL_DB='https://GANTI.supabase.co', KEY='GANTI_ANON_KEY';
+const db=supabase.createClient(URL_DB,KEY), ADMIN='admin@bloom.store';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const link=u=>/^https?:\/\//i.test(u||'')?esc(u):'';
+const rp=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
+let all=[],isAdmin=false,page='beranda';
+const of=t=>all.filter(x=>x.type===t), one=id=>all.find(x=>x.id===id);
+async function run(q){const{data,error}=await q;if(error){alert('Gagal: '+error.message);throw error}return data}
+async function load(){all=await run(db.from('content').select('*').order('created_at',{ascending:false}));
+ const set=of('setting')[0]?.data||{};const bg=localStorage.bg||set.bg;
+ document.body.style.backgroundImage=link(bg)?`url("${bg}")`:(bg||'');
+ if(link(set.banner))hero.style.backgroundImage=`url("${set.banner}")`;
+ if(link(set.music)){if(au.getAttribute('src')!==set.music)au.src=set.music;music.hidden=false}
+ render()}
+music.onclick=()=>au.paused?au.play():au.pause();au.onplay=()=>music.textContent='⏸ Musik';au.onpause=()=>music.textContent='▶ Musik';
+function show(h){box.innerHTML=h;menu.hidden=true;if(!dlg.open)dlg.showModal()}
+function go(p){page=p;menu.hidden=true;render()}
+async function upload(file){const path=Date.now()+'-'+file.name.replace(/[^\w.]/g,'_');
+ await run(db.storage.from('media').upload(path,file));return{url:db.storage.from('media').getPublicUrl(path).data.publicUrl,path}}
+// form umum: [nama,label,tipe]
+function form(title,fields,val,save){show(`<h3>${title}</h3><form id="f">`+fields.map(([n,l,t])=>`<label>${l}`+
+ (t==='area'?`<textarea name="${n}">${esc(val[n])}</textarea>`:Array.isArray(t)?`<select name="${n}">${t.map(o=>`<option ${val[n]===o?'selected':''}>${o}</option>`).join('')}</select>`:
+ `<input name="${n}" type="${t||'text'}" ${t==='file'?'accept="image/*,audio/*,video/*"':`value="${esc(val[n])}"`}>`)+'</label>').join('')+'<button>Simpan</button></form>');
+ $('f').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;
+  try{const d=Object.fromEntries(new FormData(e.target));await save(d)}catch(x){alert(x.message)}b.disabled=false}}
+async function put(type,data,id){await run(id?db.from('content').update({data}).eq('id',id):db.from('content').insert({type,data}));dlg.close();await load()}
+const FIELDS={
+ product:[['title','Judul'],['game','Game',['Free Fire','Mobile Legends']],['cat','Kategori'],['price','Harga asli','number'],['promo','Harga promo','number'],['img','URL foto','url'],['file','atau upload foto','file'],['short','Deskripsi singkat'],['long','Deskripsi lengkap','area']],
+ testi:[['name','Nama pembeli'],['file','Foto','file'],['text','Testimoni','area']],
+ social:[['name','Nama (Instagram, TikTok, WhatsApp, ...)'],['url','Tautan https://','url']]};
+function edit(type,id){const old=id?one(id).data:{};form(id?'Edit':'Tambah',FIELDS[type],old,async d=>{
+ const f=d.file;delete d.file;d.img=d.img||old.img;if(f?.size)d.img=(await upload(f)).url;await put(type,d,id)})}
+async function del(id){if(confirm('Hapus?')){await run(db.from('content').delete().eq('id',id));load()}}
+const tools=(t,id)=>isAdmin?`<div><button onclick="edit('${t}','${id}')">Edit</button><button onclick="del('${id}')">Hapus</button></div>`:'';
+const add=(t,l)=>isAdmin?`<button onclick="edit('${t}')">Tambah ${l}</button>`:'';
+function card({id,data:d}){return`<div class="card">${link(d.img)?`<img src="${link(d.img)}" alt="">`:''}<b>${esc(d.title)}</b><br><small>${esc(d.cat)}</small><br><s>${rp(d.price)}</s> <span class="price">${rp(d.promo)}</span><p>${esc(d.short)}</p><button onclick="detail('${id}')">Detail</button><button onclick="order('${id}')">Order Sekarang</button>${tools('product',id)}</div>`}
+function detail(id){const d=one(id).data;show(`<div class="card">${link(d.img)?`<img src="${link(d.img)}" alt="">`:''}<h3>${esc(d.title)}</h3><p>${esc(d.game)}, ${esc(d.cat)}</p><p class="price">${rp(d.promo)}</p><p style="white-space:pre-wrap">${esc(d.long)}</p><button onclick="order('${id}')">Order Sekarang</button></div>`)}
+const wa=s=>s.replace(/\D/g,'').replace(/^0/,'62');
+function order(id){form('Order',[['n','Nama'],['w','Nomor WhatsApp','tel']],{},async d=>{const num=wa(d.w);
+ const code=await run(db.rpc('create_order',{pid:id,n:d.n,w:num}));
+ show(`<h3>Kode pesanan: ${code}</h3><p><b>Simpan kode ini.</b></p><p>Pesanan sedang dalam proses pembuatan....</p><p>Hubungi admin untuk memberi tahu kapan selesai pesanan.</p><a class="btn" target="_blank" href="https://wa.me/6283852282718?text=${encodeURIComponent('Halo admin, saya mau bayar pesanan '+code)}">Hubungi admin</a>`)})}
+function cek(){form('Cek pesanan',[['c','Kode pesanan'],['w','Nomor WhatsApp','tel']],{},async d=>{
+ const o=await run(db.rpc('check_order',{c:d.c,w:wa(d.w)}));if(!o)return alert('Pesanan tidak ditemukan');const a=o.akun;
+ show(`<h3>${esc(o.product)}</h3><p>${rp(o.price)}, ${o.paid?'lunas':'belum lunas'}, status: ${o.status}</p>`+(a?`<p>Email: ${esc(a.email)}<br>Sandi: ${esc(a.pass)}<br>Bind: ${esc(a.bind)}<br>Catatan: ${esc(a.note)}</p><p>Makasih telah membeli akun di sini. Semoga akun nyaman digunakan! ♡</p>`:'<p>Pesanan sedang dalam proses pembuatan....</p>'))})}
+async function setting(k,v){const s=of('setting')[0];await put('setting',{...s?.data,[k]:v},s?.id)}
+function bgForm(){const P={'Sakura pink':'linear-gradient(#fff,#ffd3e4)','Langit pastel':'linear-gradient(#fff,#cfe3ff)','Ungu senja':'linear-gradient(#eadcff,#ffd9ec)'};
+ form('Background',[['p','Pilihan',['(tidak dipakai)',...Object.keys(P)]],['url','URL gambar','url'],['file','Dari galeri','file']],{},async d=>{
+ let v=P[d.p]||d.url;if(d.file.size){if(isAdmin)v=(await upload(d.file)).url;else v=await new Promise(r=>{const x=new FileReader;x.onload=()=>r(x.result);x.readAsDataURL(d.file)})}
+ if(!v)return alert('Pilih background dulu');
+ if(isAdmin){localStorage.removeItem('bg');await setting('bg',v)}else{
+  if(v.startsWith('data:')){document.body.style.backgroundImage=`url("${v}")`;dlg.close();return alert('Dipakai sampai halaman dimuat ulang')}
+  localStorage.bg=v;dlg.close();load()}});
+ box.insertAdjacentHTML('beforeend','<button onclick="reset()">Reset</button>')}
+async function reset(){localStorage.removeItem('bg');if(isAdmin)await setting('bg','');dlg.close();load()}
+function asset(k,label,file){form(label,[['file',label,'file']],{},async d=>{if(!d.file.size)return alert('Pilih file');await setting(k,(await upload(d.file)).url)})}
+function media(kind){form('Upload '+kind,[['file','Pilih dari galeri (kualitas asli)','file']],{},async d=>{
+ if(!d.file.size||!d.file.type.startsWith(kind==='foto'?'image':'video'))return alert('Pilih file '+kind);
+ await put('media',{kind,...await upload(d.file)})});
+ box.insertAdjacentHTML('beforeend','<div id="pv"></div>');
+ $('f').file.onchange=e=>{const u=URL.createObjectURL(e.target.files[0]);pv.innerHTML=kind==='foto'?`<img src="${u}" width="100%">`:`<video src="${u}" controls width="100%"></video>`}}
+async function delMedia(id){if(!confirm('Hapus media?'))return;await run(db.storage.from('media').remove([one(id).data.path]));await run(db.from('content').delete().eq('id',id));load()}
+async function orders(){const L=await run(db.from('orders').select('*,secrets(*)').order('created_at',{ascending:false}));window.L=L;
+ $('ol').innerHTML=L.map((o,i)=>`<div class="card"><b>${o.code}</b><br>${esc(o.product)}, ${rp(o.price)}<br>${esc(o.name)} (${esc(o.wa)})<br>${o.status}, ${o.paid?'lunas':'belum lunas'}<br>
+ <button onclick="upd(${i},{status:'diterima'})">Terima</button><button onclick="confirm('Uang sudah benar-benar masuk?')&&upd(${i},{paid:true})">Verifikasi bayar</button><button onclick="akun(${i})">Isi akun & selesai</button></div>`).join('')||'Belum ada pesanan.'}
+async function upd(i,v){await run(db.from('orders').update(v).eq('id',L[i].id));orders()}
+function akun(i){const o=L[i];if(!o.paid)return alert('Verifikasi pembayaran dulu');
+ form('Info akun',[['email','Email'],['pass','Sandi'],['bind','Email / info bind'],['note','Catatan','area']],[o.secrets].flat()[0]||{},async d=>{
+ await run(db.from('secrets').upsert({order_id:o.id,...d}));await upd(i,{status:'selesai'});dlg.close()})}
+function login(){form('Login admin',[['p','Password','password']],{},async d=>{await run(db.auth.signInWithPassword({email:ADMIN,password:d.p}));await auth();dlg.close();go('admin')})}
+async function auth(){const{data}=await db.auth.getSession();isAdmin=!!data.session}
+async function logout(){await db.auth.signOut();isAdmin=false;go('beranda')}
+function render(){nav.innerHTML=['beranda','testimoni','social','bantuan','admin'].map(p=>`<button onclick="go('${p}')">${p[0].toUpperCase()+p.slice(1)}</button>`).join('')+'<button onclick="cek()">Cek pesanan</button>';
+ const testi=()=>'<h2>Testimoni</h2>'+add('testi','testimoni')+'<div class="row">'+(of('testi').map(({id,data:d})=>`<div class="card">${link(d.img)?`<img src="${link(d.img)}" alt="">`:''}<b>${esc(d.name)}</b><p>${esc(d.text)}</p>${tools('testi',id)}</div>`).join('')||'Belum ada testimoni.')+'</div>';
+ let h='';
+ if(page==='beranda')h=add('product','akun')+['Free Fire','Mobile Legends'].map(g=>`<h2>${g}</h2><div class="row">${of('product').filter(x=>x.data.game===g).map(card).join('')||'Stok belum tersedia.'}</div>`).join('')+testi();
+ if(page==='testimoni')h=testi();
+ if(page==='social')h='<h2>Social media</h2>'+add('social','tautan')+of('social').map(({id,data:d})=>`<div class="card"><a href="${link(d.url)}" target="_blank" rel="noopener">${esc(d.name)}</a>${tools('social',id)}</div>`).join('');
+ if(page==='bantuan')h='<h2>Bantuan</h2><a class="btn" href="https://wa.me/6283852282718">Admin 1</a> <a class="btn" href="https://wa.me/6283161864731">Admin 2</a>';
+ if(page==='foto'||page==='video')h=`<h2>Galeri ${page}</h2>`+(isAdmin?`<button onclick="media('${page}')">Upload ${page}</button>`:'')+(of('media').filter(x=>x.data.kind===page).map(({id,data:d})=>`<div class="card">${page==='foto'?`<img src="${link(d.url)}" alt="" onclick="this.requestFullscreen()">`:`<video src="${link(d.url)}" controls preload="metadata"></video>`}<a class="btn" href="${link(d.url)}?download">Simpan</a><button onclick="this.parentNode.firstChild.requestFullscreen()">Layar penuh</button>${isAdmin?`<button onclick="delMedia('${id}')">Hapus</button>`:''}</div>`).join('')||'<p>Galeri masih kosong.</p>');
+ if(page==='admin')h=isAdmin?`<h2>Dashboard</h2><button onclick="edit('product')">Tambah akun</button><button onclick="asset('banner','Banner')">Ganti banner</button><button onclick="asset('music','Lagu')">Upload lagu</button><button onclick="orders()">Muat ulang pesanan</button><button onclick="logout()">Logout</button><div id="ol"></div>`:'<button onclick="login()">Login admin</button>';
+ main.innerHTML=h;if(page==='admin'&&isAdmin)orders()}
+if(URL_DB.includes('GANTI')){render();main.innerHTML='<div class="card">Database belum tersambung. Isi URL_DB dan KEY di index.html.</div>'}else auth().then(load)
+</script></body></html>
